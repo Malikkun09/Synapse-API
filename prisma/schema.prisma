@@ -1,0 +1,90 @@
+// Synapse API - Personal Knowledge Graph Schema
+// Complete Prisma schema for Second Brain application
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Base entity - semua node adalah Entity
+model Entity {
+  id          String   @id @default(uuid())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Tipe entity
+  type        EntityType @default(NOTE)
+
+  // AI-generated metadata
+  summary     String?    @db.Text
+  embedding   Float[]?
+
+  // Relations
+  tags        Tag[]
+  linksFrom   Link[] @relation("LinkFrom")
+  linksTo     Link[] @relation("LinkTo")
+
+  // Polymorphic - one of these will be non-null
+  note        Note?
+
+  @@index([type])
+  @@index([createdAt])
+}
+
+model Note {
+  id          String  @id @default(uuid())
+  title       String?
+  content     String  @db.Text
+
+  entity      Entity  @relation(fields: [id], references: [id], onDelete: Cascade)
+
+  @@map("notes")
+}
+
+model Tag {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  color     String?
+
+  entities  Entity[]
+
+  @@map("tags")
+}
+
+model Link {
+  id        String   @id @default(uuid())
+  type      LinkType @default(REFERENCES)
+  createdAt DateTime @default(now())
+
+  fromId    String
+  from      Entity   @relation("LinkFrom", fields: [fromId], references: [id], onDelete: Cascade)
+
+  toId      String
+  to        Entity   @relation("LinkTo", fields: [toId], references: [id], onDelete: Cascade)
+
+  @@unique([fromId, toId, type])
+  @@index([fromId])
+  @@index([toId])
+}
+
+enum EntityType {
+  NOTE
+  TASK
+  CONTACT
+  PROJECT
+  BOOKMARK
+  IDEA
+}
+
+enum LinkType {
+  REFERENCES
+  DEPENDS_ON
+  PART_OF
+  RELATED_TO
+  BLOCKED_BY
+  PARENT_OF
+}
